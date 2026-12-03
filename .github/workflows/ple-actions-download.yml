@@ -1,0 +1,37 @@
+name: ple-dataset-download
+on:
+  workflow_dispatch:
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install huggingface_hub
+        run: pip install -q huggingface_hub
+      - name: Download PLE dataset from Hugging Face
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          huggingface-cli download google/physical-engineerings-last-exam \
+            --repo-type dataset \
+            --revision b3857a3fea39a695e18f845d4a88f29442e96e75 \
+            --local-dir dataset \
+            --local-dir-use-symlinks False
+      - name: Verify 29 task dirs
+        run: |
+          echo "task dirs: $(ls dataset/tasks | wc -l)"
+          ls dataset/tasks
+          du -sh dataset
+          test "$(ls dataset/tasks | wc -l)" -eq 29
+          for d in dataset/tasks/*/; do
+            test -f "$d/instruction.md" || { echo "MISSING instruction.md in $d"; exit 1; }
+            test -f "$d/task.toml" || { echo "MISSING task.toml in $d"; exit 1; }
+            test -d "$d/tests" || { echo "MISSING tests/ in $d"; exit 1; }
+          done
+          echo "VERIFY OK: 29/29 task dirs complete"
+      - name: Upload dataset artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ple-dataset
+          path: dataset
+          compression-level: 0
+          retention-days: 7
